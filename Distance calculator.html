@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Global Distance Calculator | Aerial + Road Distance</title>
+    <!-- Leaflet CSS + JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: #e9f0f5;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .app-card {
+            max-width: 1500px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 40px -12px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .header {
+            background: #0a2f44;
+            color: white;
+            padding: 1.5rem 2rem;
+        }
+        .header h1 {
+            margin: 0;
+            font-weight: 700;
+            font-size: 1.9rem;
+        }
+        .header p {
+            margin: 0.5rem 0 0;
+            opacity: 0.85;
+        }
+        .flex-main {
+            display: flex;
+            flex-wrap: wrap;
+        }
+        .control-panel {
+            flex: 1.2;
+            min-width: 320px;
+            background: #fefefe;
+            padding: 2rem;
+            border-right: 1px solid #e2edf2;
+        }
+        .map-panel {
+            flex: 2;
+            min-width: 300px;
+            padding: 1.5rem;
+        }
+        .form-group {
+            margin-bottom: 1.8rem;
+            position: relative;
+        }
+        label {
+            font-weight: 600;
+            color: #1a4b6e;
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        select, input {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1.5px solid #cbdbe0;
+            border-radius: 20px;
+            font-size: 0.95rem;
+            background: white;
+            transition: 0.2s;
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: #2c7da0;
+            box-shadow: 0 0 0 3px rgba(44,125,160,0.2);
+        }
+        .autocomplete-items {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            z-index: 99;
+            background: white;
+            border: 1px solid #cbdbe0;
+            border-radius: 16px;
+            max-height: 250px;
+            overflow-y: auto;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+            margin-top: 4px;
+        }
+        .autocomplete-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            border-bottom: 1px solid #eef2f6;
+        }
+        .autocomplete-item:hover {
+            background-color: #e9f0f5;
+        }
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 8px;
+        }
+        button {
+            background: #2c7da0;
+            color: white;
+            border: none;
+            padding: 10px 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border-radius: 40px;
+            cursor: pointer;
+            flex: 1 1 auto;
+            transition: all 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        button.road {
+            background: #2d6a4f;
+        }
+        button.road:hover {
+            background: #1f543e;
+        }
+        button.aerial {
+            background: #2c7da0;
+        }
+        button:hover {
+            transform: scale(0.97);
+        }
+        button:disabled {
+            background: #9bb7c9;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .result-box {
+            background: #eef3fc;
+            border-radius: 24px;
+            padding: 1.2rem;
+            margin: 1.5rem 0;
+            border-left: 6px solid #2c7da0;
+        }
+        .result-distance {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #0a2f44;
+            margin: 8px 0 4px;
+        }
+        .result-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #2c7da0;
+            font-weight: 700;
+        }
+        .region-address {
+            font-size: 0.8rem;
+            color: #3b6e8b;
+            margin-top: 8px;
+            word-break: break-word;
+        }
+        .status-msg {
+            background: #f0f6fa;
+            padding: 10px 14px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            color: #1f5e7e;
+            margin-top: 12px;
+        }
+        .map-container {
+            height: 420px;
+            width: 100%;
+            border-radius: 24px;
+            overflow: hidden;
+            background: #cfdfe8;
+            border: 1px solid #cfdfe8;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        .footer-note {
+            font-size: 0.7rem;
+            text-align: center;
+            color: #5f7f9a;
+            padding: 1rem 2rem;
+            border-top: 1px solid #e2edf2;
+            background: white;
+        }
+        @media (max-width: 760px) {
+            .control-panel {
+                border-right: none;
+                border-bottom: 1px solid #e2edf2;
+            }
+            .button-group {
+                flex-direction: column;
+            }
+        }
+        .badge-icon {
+            display: inline-block;
+            background: #d4e3ed;
+            border-radius: 20px;
+            padding: 2px 10px;
+            font-size: 0.7rem;
+            font-weight: 500;
+        }
+        .mode-badge {
+            font-size: 0.7rem;
+            background: #e2eaf1;
+            display: inline-block;
+            border-radius: 20px;
+            padding: 2px 8px;
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+<div class="app-card">
+    <div class="header">
+        <h1>📍 Global Distance Finder</h1>
+        <p>Choose a region → calculate straight‑line OR driving distance (OSRM) anywhere in the world.</p>
+    </div>
+    <div class="flex-main">
+        <div class="control-panel">
+            <div class="form-group">
+                <label>🏷️ 1. Choose a region (Australian sites)</label>
+                <select id="regionSelect"></select>
+                <div class="region-address" id="selectedAddressPreview"></div>
+                <div class="region-address" style="font-size:0.7rem; margin-top:4px;">📍 These are fixed Australian locations. The distance is calculated from your address to these sites.</div>
+            </div>
+
+            <div class="form-group">
+                <label>✏️ 2. Enter any address worldwide (start typing for suggestions)</label>
+                <input type="text" id="userAddress" placeholder="e.g., Apia, Samoa or Wellington, New Zealand" autocomplete="off">
+                <div id="autocomplete-list" class="autocomplete-items" style="display: none;"></div>
+                <div class="region-address" style="font-size:0.7rem; margin-top:4px;">💡 Type at least 3 characters → suggestions appear for any country</div>
+            </div>
+
+            <div class="button-group">
+                <button id="calcAerialBtn" class="aerial">✈️ Aerial distance to selected region</button>
+                <button id="calcRoadBtn" class="road">🚗 Road distance to selected region</button>
+            </div>
+            <div class="button-group">
+                <button id="nearestAerialBtn" class="aerial">⭐ Nearest region (aerial)</button>
+                <button id="nearestRoadBtn" class="road">⭐ Nearest region (road)</button>
+            </div>
+
+            <div class="result-box" id="resultBox">
+                <div class="result-label">📐 DISTANCE <span id="distanceTypeLabel">(aerial)</span></div>
+                <div class="result-distance" id="distanceValue">— km</div>
+                <div id="selectedRegionName" style="font-weight:500;">Region not selected</div>
+                <div id="extraInfo" style="font-size:0.8rem; margin-top:10px;"></div>
+            </div>
+
+            <div class="status-msg" id="statusMsg">
+                💡 Tip: Now works for any country. Try "Samoa", "New Zealand", or "Tokyo".
+            </div>
+        </div>
+        <div class="map-panel">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+            <div class="footer-note">
+                🗺️ Map © OpenStreetMap | Aerial: Haversine | Road: OSRM (driving) | Autocomplete global via Nominatim
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ======================== REGIONS (same 7 Australian sites) ========================
+    const REGIONS = [
+        { id: "WA", displayName: "WA - Forrestdale", fullAddress: "Unit 3,5 Edison Circuit Forrestdale WA 6112, Australia", lat: -32.1692, lng: 115.9345 },
+        { id: "FNQ", displayName: "FNQ - Aitkenvale", fullAddress: "35 Rendle Street Aitkenvale QLD 4814, Australia", lat: -19.2963, lng: 146.7712 },
+        { id: "SEQ", displayName: "SEQ - Acacia Ridge", fullAddress: "30 Paradise Road, Acacia Ridge QLD 4110, Australia", lat: -27.5882, lng: 153.0340 },
+        { id: "NNSW", displayName: "NNSW - Beresfield", fullAddress: "1 Gamma Close Holmwood Business Park Beresfield NSW 2322, Australia", lat: -32.7973, lng: 151.6525 },
+        { id: "SNSW", displayName: "SNSW - Seven Hills", fullAddress: "16 Prime Drive Seven Hills NSW 2147, Australia", lat: -33.7741, lng: 150.9358 },
+        { id: "VIC", displayName: "VIC - Sunshine", fullAddress: "6 Grace Court Sunshine VIC 3020, Australia", lat: -37.7870, lng: 144.8320 },
+        { id: "SA", displayName: "SA - Adelaide region", fullAddress: "3J93+72H Adelaide, South Australia, Australia", lat: -34.9215, lng: 138.6007 }
+    ];
+
+    // ======================== Helper: Aerial distance ========================
+    function haversineDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                  Math.cos(lat1 * Math.PI/180) * Math.cos(lat2 * Math.PI/180) *
+                  Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+    }
+
+    // ======================== Helper: Road distance via OSRM (global) ========================
+    async function getRoadDistance(lat1, lng1, lat2, lng2) {
+        const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=false`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`OSRM error: ${response.status}`);
+        const data = await response.json();
+        if (data.code !== 'Ok' || !data.routes || data.routes.length === 0) {
+            throw new Error('No road route found (maybe too remote or over water)');
+        }
+        const distanceMeters = data.routes[0].distance;
+        return distanceMeters / 1000; // km
+    }
+
+    // ======================== Geocoding (global, no country restriction) ========================
+    async function geocodeAddress(address) {
+        let query = address.trim();
+        // Do NOT append any default country. Let Nominatim figure it out globally.
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`;
+        const resp = await fetch(url, { headers: { 'User-Agent': 'GlobalDistanceFinder/1.0' } });
+        if (!resp.ok) throw new Error(`Geocoding HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data.length) throw new Error('Address not found. Try a more specific name (e.g., "Apia, Samoa")');
+        return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon), displayName: data[0].display_name };
+    }
+
+    // ======================== Map & UI ========================
+    let map, regionMarkers = [], userMarker = null, polyline = null, mapInitialized = false;
+    function initMap() {
+        if (mapInitialized) return;
+        map = L.map('map').setView([-27.5, 135.0], 5);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors & CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 18
+        }).addTo(map);
+        mapInitialized = true;
+        REGIONS.forEach(region => {
+            const marker = L.marker([region.lat, region.lng]).addTo(map);
+            marker.bindPopup(`<b>${region.displayName}</b><br>${region.fullAddress}`);
+            regionMarkers.push(marker);
+        });
+    }
+    function updateMapWithUserAndRegion(userLat, userLng, regionLat, regionLng) {
+        if (!mapInitialized) initMap();
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.marker([userLat, userLng], { icon: L.divIcon({ html: '📍', iconSize: [28,28] }) }).addTo(map);
+        userMarker.bindPopup(`Your location`).openPopup();
+        if (polyline) map.removeLayer(polyline);
+        if (regionLat && regionLng) polyline = L.polyline([[userLat, userLng], [regionLat, regionLng]], { color: '#f97316', weight: 3 }).addTo(map);
+        const bounds = L.latLngBounds([[userLat, userLng], [regionLat || userLat, regionLng || userLng]]);
+        map.fitBounds(bounds, { padding: [50,50] });
+    }
+
+    // UI helpers
+    function getSelectedRegion() { return REGIONS.find(r => r.id === document.getElementById('regionSelect').value); }
+    function populateRegionSelect() {
+        const select = document.getElementById('regionSelect');
+        REGIONS.forEach(r => { const opt = document.createElement('option'); opt.value = r.id; opt.textContent = r.displayName; select.appendChild(opt); });
+        select.value = "SEQ";
+        updateAddressPreview();
+        select.addEventListener('change', updateAddressPreview);
+    }
+    function updateAddressPreview() {
+        const region = getSelectedRegion();
+        document.getElementById('selectedAddressPreview').innerHTML = region ? `<span class="badge-icon">📍 Full address:</span> ${region.fullAddress}` : '';
+    }
+    function setResult(type, distanceKm, region, userAddr, extraMsg = '') {
+        const distanceElem = document.getElementById('distanceValue');
+        const typeLabel = document.getElementById('distanceTypeLabel');
+        const regionNameElem = document.getElementById('selectedRegionName');
+        const extraElem = document.getElementById('extraInfo');
+        typeLabel.innerHTML = type === 'road' ? '(driving distance)' : '(aerial distance)';
+        distanceElem.innerHTML = `${distanceKm.toFixed(2)} km`;
+        regionNameElem.innerHTML = `📍 ${region.displayName}`;
+        extraElem.innerHTML = `📌 From: "${userAddr.substring(0,70)}"<br>📬 To: ${region.fullAddress}${extraMsg ? '<br>' + extraMsg : ''}`;
+        document.getElementById('resultBox').style.borderLeftColor = type === 'road' ? '#2d6a4f' : '#2c7da0';
+    }
+    function showError(msg, details = '') {
+        document.getElementById('distanceValue').innerHTML = `⚠️ Error`;
+        document.getElementById('selectedRegionName').innerHTML = `Calculation failed`;
+        document.getElementById('extraInfo').innerHTML = `${msg} ${details ? '<br>' + details : ''}`;
+        document.getElementById('statusMsg').innerHTML = `❌ ${msg}`;
+        document.getElementById('resultBox').style.borderLeftColor = '#b91c1c';
+    }
+
+    let isCalculating = false;
+    async function calculateDistance(mode, userAddr, region) {
+        if (isCalculating) throw new Error('Already calculating');
+        isCalculating = true;
+        try {
+            const { lat: userLat, lng: userLng } = await geocodeAddress(userAddr);
+            let distance;
+            if (mode === 'aerial') {
+                distance = haversineDistance(userLat, userLng, region.lat, region.lng);
+            } else {
+                distance = await getRoadDistance(userLat, userLng, region.lat, region.lng);
+            }
+            setResult(mode, distance, region, userAddr);
+            updateMapWithUserAndRegion(userLat, userLng, region.lat, region.lng);
+            document.getElementById('statusMsg').innerHTML = `✅ ${mode === 'aerial' ? 'Aerial' : 'Road'} distance: ${distance.toFixed(2)} km`;
+            return distance;
+        } catch (err) {
+            showError(`${mode === 'aerial' ? 'Aerial' : 'Road'} calculation failed: ${err.message}`, 'Check address or try again');
+            throw err;
+        } finally {
+            isCalculating = false;
+        }
+    }
+
+    async function handleCalcAerial() {
+        const userAddr = document.getElementById('userAddress').value.trim();
+        if (!userAddr) { showError('Please enter your address.'); return; }
+        const region = getSelectedRegion();
+        if (!region) { showError('No region selected.'); return; }
+        const btn = document.getElementById('calcAerialBtn');
+        btn.disabled = true; btn.textContent = '✈️ Computing...';
+        await calculateDistance('aerial', userAddr, region);
+        btn.disabled = false; btn.textContent = '✈️ Aerial distance to selected region';
+    }
+    async function handleCalcRoad() {
+        const userAddr = document.getElementById('userAddress').value.trim();
+        if (!userAddr) { showError('Please enter your address.'); return; }
+        const region = getSelectedRegion();
+        if (!region) { showError('No region selected.'); return; }
+        const btn = document.getElementById('calcRoadBtn');
+        btn.disabled = true; btn.textContent = '🚗 Computing road...';
+        await calculateDistance('road', userAddr, region);
+        btn.disabled = false; btn.textContent = '🚗 Road distance to selected region';
+    }
+    async function handleNearest(mode) {
+        const userAddr = document.getElementById('userAddress').value.trim();
+        if (!userAddr) { showError('Please enter your address.'); return; }
+        if (isCalculating) { showError('Please wait, already calculating.'); return; }
+        isCalculating = true;
+        const btn = mode === 'aerial' ? document.getElementById('nearestAerialBtn') : document.getElementById('nearestRoadBtn');
+        btn.disabled = true; btn.textContent = mode === 'aerial' ? '🔍 Finding nearest (aerial)...' : '🔍 Finding nearest (road)...';
+        document.getElementById('statusMsg').innerHTML = `🌐 Geocoding & comparing ${mode === 'aerial' ? 'aerial' : 'road'} distances...`;
+        try {
+            const { lat: userLat, lng: userLng } = await geocodeAddress(userAddr);
+            let bestRegion = null, bestDist = Infinity;
+            const allResults = [];
+            for (const region of REGIONS) {
+                let dist;
+                if (mode === 'aerial') {
+                    dist = haversineDistance(userLat, userLng, region.lat, region.lng);
+                } else {
+                    try {
+                        dist = await getRoadDistance(userLat, userLng, region.lat, region.lng);
+                    } catch (e) {
+                        console.warn(`Road failed for ${region.displayName}:`, e);
+                        continue;
+                    }
+                }
+                allResults.push({ region, dist });
+                if (dist < bestDist) { bestDist = dist; bestRegion = region; }
+            }
+            if (!bestRegion) throw new Error('No valid region found');
+            document.getElementById('regionSelect').value = bestRegion.id;
+            updateAddressPreview();
+            setResult(mode, bestDist, bestRegion, userAddr);
+            updateMapWithUserAndRegion(userLat, userLng, bestRegion.lat, bestRegion.lng);
+            const extraDiv = document.getElementById('extraInfo');
+            let html = `<small><strong>📊 All ${mode === 'aerial' ? 'aerial' : 'road'} distances (sorted):</strong><br>`;
+            allResults.sort((a,b) => a.dist - b.dist).forEach(item => {
+                html += `• ${item.region.displayName}: ${item.dist.toFixed(1)} km<br>`;
+            });
+            html += `</small><br>🎯 <strong>Nearest: ${bestRegion.displayName} (${bestDist.toFixed(2)} km)</strong>`;
+            extraDiv.innerHTML = html;
+            document.getElementById('resultBox').style.borderLeftColor = mode === 'road' ? '#2d6a4f' : '#e67e22';
+            document.getElementById('statusMsg').innerHTML = `⭐ Nearest (${mode}) is ${bestRegion.displayName} (${bestDist.toFixed(2)} km)`;
+        } catch (err) {
+            showError(`Nearest (${mode}) failed: ${err.message}`, 'Check address or network');
+        } finally {
+            isCalculating = false;
+            btn.disabled = false;
+            btn.textContent = mode === 'aerial' ? '⭐ Nearest region (aerial)' : '⭐ Nearest region (road)';
+        }
+    }
+
+    // ======================== Global Autocomplete (no country restriction) ========================
+    let autocompleteTimeout = null;
+    const addressInput = document.getElementById('userAddress');
+    const autocompleteDiv = document.getElementById('autocomplete-list');
+    async function fetchSuggestions(query) {
+        if (query.length < 3) { autocompleteDiv.style.display = 'none'; return; }
+        // No countrycodes parameter → worldwide suggestions
+        const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5&addressdetails=0`;
+        try {
+            const resp = await fetch(url, { headers: { 'User-Agent': 'GlobalDistanceFinder/1.0' } });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (!data.length) { autocompleteDiv.style.display = 'none'; return; }
+            autocompleteDiv.innerHTML = '';
+            data.forEach(place => {
+                const item = document.createElement('div');
+                item.className = 'autocomplete-item';
+                item.textContent = place.display_name;
+                item.addEventListener('click', () => {
+                    addressInput.value = place.display_name;
+                    autocompleteDiv.style.display = 'none';
+                });
+                autocompleteDiv.appendChild(item);
+            });
+            autocompleteDiv.style.display = 'block';
+        } catch (err) { console.warn(err); autocompleteDiv.style.display = 'none'; }
+    }
+    addressInput.addEventListener('input', (e) => {
+        if (autocompleteTimeout) clearTimeout(autocompleteTimeout);
+        autocompleteTimeout = setTimeout(() => fetchSuggestions(e.target.value), 400);
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target !== addressInput && !autocompleteDiv.contains(e.target)) autocompleteDiv.style.display = 'none';
+    });
+
+    // ======================== Init ========================
+    window.addEventListener('DOMContentLoaded', () => {
+        populateRegionSelect();
+        initMap();
+        const allLats = REGIONS.map(r=>r.lat), allLngs = REGIONS.map(r=>r.lng);
+        map.fitBounds([[Math.min(...allLats)-2, Math.min(...allLngs)-2], [Math.max(...allLats)+2, Math.max(...allLngs)+2]]);
+        document.getElementById('calcAerialBtn').addEventListener('click', handleCalcAerial);
+        document.getElementById('calcRoadBtn').addEventListener('click', handleCalcRoad);
+        document.getElementById('nearestAerialBtn').addEventListener('click', () => handleNearest('aerial'));
+        document.getElementById('nearestRoadBtn').addEventListener('click', () => handleNearest('road'));
+        addressInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleCalcAerial(); });
+        document.getElementById('regionSelect').addEventListener('change', () => {
+            if (polyline) map.removeLayer(polyline);
+            polyline = null;
+            document.getElementById('distanceValue').innerHTML = '— km';
+            document.getElementById('selectedRegionName').innerHTML = 'Region not selected';
+            document.getElementById('extraInfo').innerHTML = '';
+        });
+        document.getElementById('statusMsg').innerHTML = '📌 Global mode active. Try "Samoa", "New Zealand", "Tokyo" – suggestions work worldwide.';
+    });
+</script>
+</body>
+</html>
